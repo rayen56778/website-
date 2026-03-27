@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: users
+    // Document ID: userId
+    // Fields: email, role, quota_used, quota_limit, plan
+    //
+    // Collection: api_providers
+    // Document ID: providerId
+    // Fields: name, base_url, encrypted_key, model, feature_id, priority, is_active, config_json, usage_count, success_rate
+    //
+    // Collection: features
+    // Document ID: featureId
+    // Fields: slug, name, description, is_enabled
+    //
+    // Collection: generations
+    // Document ID: generationId
+    // Fields: user_id, feature_id, api_used, input_data, output_url, cost, duration_ms, status, created_at
+    //
+    // Collection: prompt_library
+    // Document ID: promptId
+    // Fields: user_id, feature_id, prompt_text, is_public, tags, likes
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "merghniraed@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return data.email is string &&
+             data.role in ['admin', 'user', 'guest'] &&
+             data.plan in ['free', 'pro', 'enterprise'] &&
+             data.quota_used is number &&
+             data.quota_limit is number;
+    }
+
+    function isValidApiProvider(data) {
+      return data.name is string && data.name.size() > 0 &&
+             data.base_url is string &&
+             data.encrypted_key is string &&
+             data.feature_id is string &&
+             data.priority is number &&
+             data.is_active is bool;
+    }
+
+    function isValidFeature(data) {
+      return data.slug is string && data.name is string && data.is_enabled is bool;
+    }
+
+    function isValidGeneration(data) {
+      return data.user_id is string && data.feature_id is string && data.status is string;
+    }
+
+    function isValidPrompt(data) {
+      return data.user_id is string && data.prompt_text is string && data.is_public is bool;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && (isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role && isValidUser(request.resource.data)));
+    }
+
+    match /api_providers/{providerId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin() && isValidApiProvider(request.resource.data);
+    }
+
+    match /features/{featureId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidFeature(request.resource.data);
+    }
+
+    match /generations/{generationId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.user_id || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.user_id && isValidGeneration(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /prompt_library/{promptId} {
+      allow read: if isAuthenticated() && (resource.data.is_public == true || request.auth.uid == resource.data.user_id || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == request.resource.data.user_id && isValidPrompt(request.resource.data);
+      allow update: if isAuthenticated() && (request.auth.uid == resource.data.user_id || isAdmin()) && isValidPrompt(request.resource.data);
+      allow delete: if isAuthenticated() && (request.auth.uid == resource.data.user_id || isAdmin());
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

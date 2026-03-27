@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "api_provider": {
+      "title": "API Provider",
+      "description": "Configuration for an external AI API provider",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "base_url": { "type": "string" },
+        "encrypted_key": { "type": "string" },
+        "model": { "type": "string" },
+        "feature_id": { "type": "string" },
+        "priority": { "type": "number" },
+        "is_active": { "type": "boolean" },
+        "config_json": { "type": "string" },
+        "usage_count": { "type": "number" },
+        "success_rate": { "type": "number" }
+      },
+      "required": ["name", "base_url", "encrypted_key", "feature_id"]
+    },
+    "feature": {
+      "title": "Platform Feature",
+      "description": "A specific tool or feature in the platform",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "slug": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "is_enabled": { "type": "boolean" }
+      },
+      "required": ["slug", "name"]
+    },
+    "generation": {
+      "title": "AI Generation",
+      "description": "A record of an AI generation request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "user_id": { "type": "string" },
+        "feature_id": { "type": "string" },
+        "api_used": { "type": "string" },
+        "input_data": { "type": "string" },
+        "output_url": { "type": "string" },
+        "cost": { "type": "number" },
+        "duration_ms": { "type": "number" },
+        "status": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "required": ["user_id", "feature_id", "status"]
+    },
+    "user_profile": {
+      "title": "User Profile",
+      "description": "User account and quota information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "user", "guest"] },
+        "quota_used": { "type": "number" },
+        "quota_limit": { "type": "number" },
+        "plan": { "type": "string", "enum": ["free", "pro", "enterprise"] }
+      },
+      "required": ["email", "role"]
+    },
+    "prompt": {
+      "title": "Prompt Library Entry",
+      "description": "A saved prompt in the library",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "user_id": { "type": "string" },
+        "feature_id": { "type": "string" },
+        "prompt_text": { "type": "string" },
+        "is_public": { "type": "boolean" },
+        "tags": { "type": "string" },
+        "likes": { "type": "number" }
+      },
+      "required": ["user_id", "prompt_text"]
+    }
+  },
+  "firestore": {
+    "api_providers": { "schema": "api_provider", "description": "Global API registry" },
+    "features": { "schema": "feature", "description": "Platform features configuration" },
+    "generations": { "schema": "generation", "description": "User generation history" },
+    "users": { "schema": "user_profile", "description": "User profiles and quotas" },
+    "prompt_library": { "schema": "prompt", "description": "Shared and personal prompts" }
+  }
+}
